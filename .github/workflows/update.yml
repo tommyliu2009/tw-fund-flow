@@ -1,4 +1,4 @@
-name: Update data and deploy
+name: Update data
 
 on:
   schedule:
@@ -10,22 +10,17 @@ on:
       since:
         description: "Backfill from date (YYYY-MM-DD), blank = incremental"
         required: false
-  push:
-    branches: [main]
-    paths-ignore: ["data/**", "README.md"]
 
 permissions:
   contents: write
   pages: write
-  id-token: write
 
 concurrency:
-  group: update-deploy
+  group: update-data
   cancel-in-progress: false
 
 jobs:
   update:
-    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -40,32 +35,15 @@ jobs:
           SINCE: ${{ github.event.inputs.since }}
         run: |
           if [ -n "$SINCE" ]; then python scripts/fetch.py --since "$SINCE"; else python scripts/fetch.py; fi
-      - name: Commit data
+      - name: Commit data and rebuild Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data
-          git diff --cached --quiet || git commit -m "data: update $(TZ=Asia/Taipei date +%F)"
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -m "data: update $(TZ=Asia/Taipei date +%F)"
           git push
-
-  deploy:
-    needs: update
-    if: always() && (needs.update.result == 'success' || needs.update.result == 'skipped')
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-      - name: Build site folder
-        run: |
-          mkdir _site
-          cp -r index.html assets data _site/
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          # pushes made with GITHUB_TOKEN may not trigger a Pages build on their own
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
