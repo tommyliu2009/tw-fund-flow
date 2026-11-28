@@ -23,6 +23,8 @@ index.html, assets/   純前端頁面，圖表用 ECharts（cdnjs）
 
 排程（台灣時間，週一到週五）：16:40 抓指數、法人、期貨和匯率；22:10 再跑一次，補上晚間才公布的融資融券餘額。
 
+目前由本機的 Windows 工作排程器執行 `scripts/local-update.ps1`，工作名稱是 `tw-fund-flow update`。它會抓資料、commit 並推送，推送後 GitHub Pages 會自動重建，紀錄寫在 `logs/` 資料夾。電腦在排程時間沒開機的話，下次開機後會補跑。GitHub Actions 的 workflow 目前停用，帳號能使用 Actions 後可以改回雲端排程。
+
 ## 在本機執行
 
 ```bash
