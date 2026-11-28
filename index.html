@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>台股資金脈動</title>
+<meta name="description" content="以證交所、期交所與中央銀行公開資料，整理台股法人資金、信用交易、期貨部位、匯率與貨幣供給的每日儀表板。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f766e'/%3E%3Cpath d='M6 22l6-7 5 4 9-10' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.6.0/echarts.min.js" defer></script>
+<script src="assets/app.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="#overview"><span class="logo" aria-hidden="true"></span>台股資金脈動</a>
+    <nav aria-label="主要區塊">
+      <a href="#overview">總覽</a>
+      <a href="#leverage">槓桿與期貨</a>
+      <a href="#macro">貨幣與信用</a>
+      <a href="#signal">訊號檢驗</a>
+      <a href="#table">明細</a>
+    </nav>
+    <span class="stamp" id="stamp">載入中…</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="overview">
+    <div class="sec-head">
+      <div>
+        <h1>市場總覽</h1>
+        <p class="sub">上市集中市場・每日收盤後更新・金額單位新台幣億元</p>
+      </div>
+      <div class="controls">
+        <div class="seg" id="range" role="group" aria-label="期間">
+          <button data-r="1M">1 個月</button><button data-r="3M" class="on">3 個月</button><button data-r="6M">6 個月</button><button data-r="YTD">今年</button><button data-r="ALL">全部</button>
+        </div>
+        <button class="btn" id="csv">下載 CSV</button>
+      </div>
+    </div>
+
+    <div class="kpis" id="kpis"></div>
+
+    <div class="grid-2-1">
+      <article class="card">
+        <div class="card-head">
+          <h2>指數與法人資金</h2>
+          <div class="seg small" id="flowMode" role="group" aria-label="顯示方式">
+            <button data-m="daily" class="on">單日</button><button data-m="cum">累計</button>
+          </div>
+        </div>
+        <p class="note" id="rangeLabel"></p>
+        <div class="legend-toggle" id="flowSeries"></div>
+        <div class="chart tall" id="chartFlow"></div>
+      </article>
+      <article class="card">
+        <h2>區間累計買賣超</h2>
+        <p class="note">期間內每日買賣差額加總</p>
+        <div id="interval"></div>
+        <p class="foot">「非三大法人」= 三大法人合計取反的剩餘數，包含自然人、一般法人、政府相關基金等，<strong>不等於散戶</strong>。</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="leverage">
+    <div class="sec-head"><div><h1>槓桿與期貨部位</h1><p class="sub">融資餘額反映散戶槓桿；外資台指期淨未平倉反映避險或方向性部位</p></div></div>
+    <div class="grid-2">
+      <article class="card"><h2>融資餘額與融券</h2><p class="note">融資：億元（左軸）・融券：交易單位（右軸）</p><div class="chart" id="chartMargin"></div></article>
+      <article class="card"><h2>台指期三大法人淨未平倉</h2><p class="note">口數，正值為淨多單</p><div class="chart" id="chartFut"></div></article>
+    </div>
+    <article class="card">
+      <h2>美元兌新台幣</h2><p class="note">中央銀行公布之銀行間收盤匯率（每 1 美元）。數字上升代表新台幣貶值。</p>
+      <div class="chart short" id="chartFx"></div>
+    </article>
+  </section>
+
+  <section id="macro">
+    <div class="sec-head"><div><h1>貨幣與信用</h1><p class="sub" id="macroSub">中央銀行月資料</p></div></div>
+    <div class="kpis" id="macroKpis"></div>
+    <div class="grid-2">
+      <article class="card"><h2>M1B 與 M2 年增率</h2><p class="note">日平均數，%。M1B 高於 M2（黃金交叉）常被解讀為活存資金轉趨活絡。</p><div class="chart" id="chartMoney"></div></article>
+      <article class="card"><h2>房地產相關貸款</h2><p class="note">期底餘額，兆元</p><div class="chart" id="chartLoans"></div></article>
+    </div>
+  </section>
+
+  <section id="signal">
+    <div class="sec-head">
+      <div><h1>訊號檢驗</h1><p class="sub">法人近 5 日淨買賣超占成交值的比例，能否對應之後的報酬？</p></div>
+      <div class="controls">
+        <label>法人 <select id="sigWho"><option value="f">外陸資</option><option value="t">投信</option><option value="dl">自營商</option><option value="inst">三大法人合計</option></select></label>
+        <label>門檻 <select id="sigTh"><option value="0.5">0.5%</option><option value="1" selected>1%</option><option value="2">2%</option></select></label>
+        <label>持有 <select id="sigH"><option value="5" selected>5 日</option><option value="20">20 日</option></select></label>
+      </div>
+    </div>
+    <article class="card">
+      <div class="table-wrap"><table class="sig" id="sigTable"></table></div>
+      <p class="foot" id="sigNote"></p>
+    </article>
+  </section>
+
+  <section id="table">
+    <div class="sec-head"><div><h1>每日明細</h1><p class="sub" id="tableSub"></p></div>
+      <div class="pager"><button class="btn" id="prev">上一頁</button><span id="page"></span><button class="btn" id="next">下一頁</button></div>
+    </div>
+    <article class="card flush">
+      <div class="table-wrap"><table class="data" id="dataTable"></table></div>
+    </article>
+  </section>
+
+  <section id="about" class="about">
+    <details>
+      <summary>資料來源、統計口徑與免責聲明</summary>
+      <ul>
+        <li>加權指數、成交值：<a href="https://www.twse.com.tw/zh/trading/historical/fmtqik.html" rel="noopener" target="_blank">證交所 市場成交資訊</a></li>
+        <li>三大法人買賣金額：<a href="https://www.twse.com.tw/zh/trading/foreign/bfi82u.html" rel="noopener" target="_blank">證交所 三大法人買賣金額統計表</a>。外陸資不含外資自營商（已計入自營商），與證交所合計口徑一致。</li>
+        <li>融資融券：<a href="https://www.twse.com.tw/zh/trading/margin/mi-margn.html" rel="noopener" target="_blank">證交所 信用交易統計</a>。依證交所說明，次一交易日報表的「前日餘額」較準確，本站在取得後自動回補。</li>
+        <li>台指期未平倉：<a href="https://www.taifex.com.tw/cht/3/futContractsDate" rel="noopener" target="_blank">期交所 三大法人－區分各期貨契約</a>（臺股期貨）</li>
+        <li>匯率、貨幣供給、存放款、消費者貸款：<a href="https://www.cbc.gov.tw/tw/lp-645-1-1-60.html" rel="noopener" target="_blank">中央銀行 匯率</a>、<a href="https://cpx.cbc.gov.tw/" rel="noopener" target="_blank">中央銀行 統計資料庫</a>。統計資料庫的更新通常晚於央行新聞稿數日。</li>
+        <li>跨境資金實際匯出入另見金管會證期局每月「外資投資國內證券」統計（PDF，未整合於本站）。</li>
+      </ul>
+      <p>買賣超是成交金額差額，不是資金匯入匯出。訊號檢驗的報酬未扣交易成本、稅與滑價，樣本期間短，結果僅供研究，<strong>不構成任何投資建議</strong>。</p>
+    </details>
+  </section>
+</main>
+
+<footer class="wrap footer">
+  <span>資料自動更新：GitHub Actions 每個交易日收盤後執行</span>
+  <span id="coverage"></span>
+</footer>
+</body>
+</html>
