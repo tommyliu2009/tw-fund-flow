@@ -119,11 +119,14 @@ def twse_margin(day: str) -> dict | None:
     rows = {r[0]: r for r in j["tables"][0]["data"]}
     amt = rows.get("融資金額(仟元)")
     short = rows.get("融券(交易單位)")
-    if not amt or not short:
+    units = rows.get("融資(交易單位)")
+    if not amt or not short or not units:
         return None
     return {
         "margin": round(num(amt[5]) / 1e5, 1),
         "short": int(num(short[5])),
+        "margin_units": int(num(units[5])),
+        "prev_margin_units": int(num(units[4])),
         "prev_margin": round(num(amt[4]) / 1e5, 1),
         "prev_short": int(num(short[4])),
     }
@@ -219,16 +222,18 @@ def fetch_macro() -> dict:
         ("EF03M01", {"deposits": "貨幣機構存款-合計|期底餘額", "deposits_yoy": "貨幣機構存款-合計|年增率"}),
         ("EF35M01", {"loans": "放款-計|原始值"}),
         ("EF99M01", {"mortgage": "消費者貸款-購置住宅貸款|原始值", "construction": "建築貸款|原始值"}),
+        ("EF07M01", {"twii": "股票市場股價指數(民國５５年=１００)(１９６６=１００）",
+                     "fx_reserve": "外匯存底(百萬美元)", "cpi_yoy": "消費者物價指數年增率"}),
     ]
     for name, wanted in parts:
         try:
-            s, u = cpx_series(name, wanted)
+            s, u = cpx_series(name, wanted, since="2010M01")
         except RuntimeError as e:
             log(f"  {name}: {e}")
             raise
         units[name] = u
         # normalise everything to 億元 (EF35/EF99 are published in 百萬元)
-        if "百萬" in u:
+        if name in ("EF35M01", "EF99M01") and "百萬" in u:
             for vals in s.values():
                 for k in vals:
                     if not k.endswith("_yoy") and vals[k] is not None:
@@ -259,11 +264,24 @@ def month_iter(start: dt.date, end: dt.date):
         y, m = (y + 1, 1) if m == 12 else (y, m + 1)
 
 
+def macro_only():
+    meta = load(META, {})
+    macro = fetch_macro()
+    save(MACRO, macro)
+    meta["macro_updated"] = dt.datetime.now(TZ).isoformat(timespec="minutes")
+    meta["macro_latest"] = macro["rows"][-1]["m"]
+    save(META, meta)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--since", help="backfill start date YYYY-MM-DD")
     ap.add_argument("--skip-macro", action="store_true")
+    ap.add_argument("--macro-only", action="store_true")
     args = ap.parse_args()
+    if args.macro_only:
+        macro_only()
+        return
 
     now = dt.datetime.now(TZ)
     today = now.date()
@@ -298,16 +316,17 @@ def main():
                     r.update(inst)
             except RuntimeError as e:
                 errors.append(str(e))
-        if "margin" not in r or d in recent:
+        if "margin_units" not in r or d in recent:
             try:
                 mg = twse_margin(d)
                 if mg:
-                    r["margin"], r["short"] = mg["margin"], mg["short"]
+                    r["margin"], r["short"], r["margin_units"] = mg["margin"], mg["short"], mg["margin_units"]
                     # TWSE says the next day's "前日餘額" is the authoritative balance
                     prev = max((x for x in records if x < d), default=None)
                     if prev and "margin" in records[prev]:
                         records[prev]["margin"] = mg["prev_margin"]
                         records[prev]["short"] = mg["prev_short"]
+                        records[prev]["margin_units"] = mg["prev_margin_units"]
             except RuntimeError as e:
                 errors.append(str(e))
         log(f"  {d} {'ok' if 'f' in r else 'missing'}")
