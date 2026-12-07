@@ -244,6 +244,102 @@ def fetch_macro() -> dict:
     return {"units": units, "rows": [{"m": m, **series[m]} for m in months]}
 
 
+# ----------------------------------------------------------------- ETF ----
+
+ETF = DATA / "etf.json"
+ETF_FIXED = ["0050", "00631L", "00632R"]  # 台灣50、正2、反1 always tracked
+ETF_TOP = 10
+ETF_SINCE = "2026-01-01"
+
+
+def etf_snapshot() -> tuple[str | None, list[dict]]:
+    """TWSE MIS all-ETF file: units outstanding, est. NAV, price, premium.
+
+    k == "1" marks ETFs whose holdings are domestic stocks (incl. leveraged/inverse).
+    """
+    j = get_json("https://mis.twse.com.tw/stock/data/all_etf.txt")
+    rows, day = [], None
+    for g in j.get("a1", []):
+        for x in g.get("msgArray", []):
+            units, nav, prev_nav, px = num(x.get("c")), num(x.get("f")), num(x.get("h")), num(x.get("e"))
+            nav = nav or prev_nav
+            if not units or not nav:
+                continue
+            d = str(x.get("i", ""))
+            if len(d) == 8:
+                day = max(day or "", f"{d[:4]}-{d[4:6]}-{d[6:]}")
+            chg = num(x.get("d")) or 0.0
+            rows.append({
+                "code": x["a"].strip(), "name": re.sub(r"[（(].*$", "", x["b"]).strip(),
+                "domestic": str(x.get("k")) == "1",
+                "units": int(units), "units_chg": int(chg),
+                "nav": nav, "price": px, "prem": num(x.get("g")),
+                "size": round(units * nav / 1e8, 1),           # 億元
+                "flow": round(chg * nav / 1e8, 2),             # 申購(+)/贖回(−) 估計，億元
+            })
+    return day, rows
+
+
+def twse_stock_month(code: str, year: int, month: int) -> list[list]:
+    """[date, close, value(億元)] for one security-month (TWSE listed only)."""
+    j = get_json(
+        "https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY",
+        {"date": f"{year}{month:02d}01", "stockNo": code, "response": "json"},
+    )
+    time.sleep(TWSE_SLEEP)
+    if j.get("stat") != "OK":
+        return []
+    out = []
+    for row in j.get("data", []):
+        close = num(row[6])
+        if close is None:
+            continue
+        out.append([roc_to_iso(row[0]), close, round((num(row[2]) or 0) / 1e8, 2)])
+    return out
+
+
+def update_etf(today: dt.date, errors: list[str]):
+    etf = load(ETF, {})
+    hist: dict[str, list] = etf.get("hist", {})
+    flows: dict[str, dict] = etf.get("flows", {})
+
+    day, snap = etf_snapshot()
+    dom = sorted((r for r in snap if r["domestic"]), key=lambda r: -r["size"])
+    plain = [r for r in dom if not r["code"].endswith(("L", "R"))]
+    top = [r["code"] for r in plain[:ETF_TOP]]
+    codes = list(dict.fromkeys(ETF_FIXED + top))
+    by = {r["code"]: r for r in snap}
+
+    # daily creations/redemptions history (forward only: the source is a live snapshot)
+    if day:
+        flows[day] = {c: [by[c]["units"], by[c]["units_chg"], by[c]["nav"]] for c in codes if c in by}
+
+    # price history: backfill new codes from ETF_SINCE, otherwise refresh the last 2 months
+    for c in codes:
+        rows = {r[0]: r for r in hist.get(c, [])}
+        start = dt.date.fromisoformat(ETF_SINCE) if not rows else today - dt.timedelta(days=35)
+        try:
+            for y, m in month_iter(start, today):
+                for r in twse_stock_month(c, y, m):
+                    rows[r[0]] = r
+        except RuntimeError as e:
+            errors.append(f"etf {c}: {e}")
+        hist[c] = [rows[d] for d in sorted(rows)]
+        log(f"  etf {c}: {len(hist[c])} days")
+
+    etf.update({
+        "updated": dt.datetime.now(TZ).isoformat(timespec="minutes"),
+        "snap_date": day,
+        "codes": codes,
+        "fixed": ETF_FIXED,
+        "rank": [{k: v for k, v in r.items() if k != "domestic"} for r in plain[:20]],
+        "lev": [{k: v for k, v in r.items() if k != "domestic"} for r in dom if r["code"].endswith(("L", "R"))],
+        "hist": {c: hist[c] for c in codes if hist.get(c)},
+        "flows": {d: flows[d] for d in sorted(flows)[-260:]},
+    })
+    save(ETF, etf)
+
+
 # --------------------------------------------------------------- main ----
 
 def load(path: Path, default):
@@ -278,9 +374,20 @@ def main():
     ap.add_argument("--since", help="backfill start date YYYY-MM-DD")
     ap.add_argument("--skip-macro", action="store_true")
     ap.add_argument("--macro-only", action="store_true")
+    ap.add_argument("--skip-etf", action="store_true")
+    ap.add_argument("--etf-only", action="store_true")
     args = ap.parse_args()
     if args.macro_only:
         macro_only()
+        return
+    if args.etf_only:
+        errs: list[str] = []
+        update_etf(dt.datetime.now(TZ).date(), errs)
+        meta = load(META, {})
+        meta["etf_updated"] = dt.datetime.now(TZ).isoformat(timespec="minutes")
+        save(META, meta)
+        for e in errs:
+            log("  ERR", e)
         return
 
     now = dt.datetime.now(TZ)
@@ -376,6 +483,14 @@ def main():
             meta["macro_latest"] = macro["rows"][-1]["m"] if macro["rows"] else None
         except Exception as e:  # noqa: BLE001
             errors.append(f"macro: {e}")
+
+    # 6) Taiwan-equity ETFs
+    if not args.skip_etf:
+        try:
+            update_etf(today, errors)
+            meta["etf_updated"] = dt.datetime.now(TZ).isoformat(timespec="minutes")
+        except Exception as e:  # noqa: BLE001
+            errors.append(f"etf: {e}")
 
     meta["errors"] = errors[-20:]
     save(META, meta)

@@ -35,9 +35,10 @@
   // ---------- data ----------
   async function load() {
     const get = (p) => fetch(p, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null));
-    const [daily, macro, meta] = await Promise.all([get("data/daily.json"), get("data/macro.json"), get("data/meta.json")]);
+    const [daily, macro, meta, etf] = await Promise.all([get("data/daily.json"), get("data/macro.json"), get("data/meta.json"), get("data/etf.json").catch(() => null)]);
     S.daily = (daily || []).filter((r) => r.close != null && r.f != null);
-    S.macro = macro; S.meta = meta || {};
+    S.macro = macro; S.meta = meta || {}; S.etf = etf;
+    if (etf?.hist) splitAdjust(etf.hist);
     S.thermo = A.thermometer(S.daily);
   }
 
@@ -263,6 +264,144 @@
     chart("chartFut").setOption(o, true);
   }
 
+  // ----- Taiwan-equity ETFs -----
+  const SHORT = { "00631L": "正2", "00632R": "反1", "00675L": "加權正2", "00676R": "加權反1", "00685L": "加權正2" };
+  const LEV = { "00631L": 2, "00632R": -1, "00675L": 2, "00676R": -1, "00685L": 2 };
+  const ETF_LINES = [{ c: "0050", n: "0050 台灣50", col: "--s-idx" }, { c: "00631L", n: "00631L 正2", col: "--s-t" }, { c: "00632R", n: "00632R 反1", col: "--s-dl" }];
+  /** Back-adjust closes for share splits (e.g. 00631L 1:22 in 2026-03). A daily move beyond
+   *  −50%/+100% is treated as a split; the integer ratio is estimated net of the multiple × 0050 move. */
+  function splitAdjust(hist) {
+    const bench = new Map((hist["0050"] || []).map((r) => [r[0], r[1]]));
+    for (const [code, h] of Object.entries(hist)) {
+      const m = LEV[code] ?? 1;
+      for (let i = h.length - 1; i > 0; i--) {
+        const a = h[i - 1], b = h[i], raw = b[1] / a[1];
+        if (raw > 0.5 && raw < 2) continue;
+        const rb = code !== "0050" && bench.has(a[0]) && bench.has(b[0]) ? bench.get(b[0]) / bench.get(a[0]) - 1 : 0;
+        const exp = a[1] * (1 + m * rb);
+        const k = raw < 1 ? Math.round(exp / b[1]) : 1 / Math.round(b[1] / exp);
+        if (!isFinite(k) || k <= 0 || k === 1) continue;
+        for (let j = 0; j < i; j++) h[j] = [h[j][0], +(h[j][1] / k).toFixed(4), h[j][2]];
+      }
+    }
+  }
+  const etfFrom = () => S.daily[rangeIdx()[0]]?.d || "0000";
+  /** Price rows of one ETF within the selected period plus the base (previous) close. */
+  function etfRange(code) {
+    const h = S.etf?.hist?.[code] || [], from = etfFrom();
+    const i = h.findIndex((r) => r[0] >= from);
+    if (i < 0) return { rows: [], base: null };
+    return { rows: h.slice(i), base: i > 0 ? h[i - 1][1] : h[i][1], baseDate: i > 0 ? h[i - 1][0] : h[i][0] };
+  }
+  const etfRet = (code) => { const { rows, base } = etfRange(code); return rows.length && base ? rows.at(-1)[1] / base - 1 : null; };
+  const etfInfo = (code) => [...(S.etf?.rank || []), ...(S.etf?.lev || [])].find((r) => r.code === code);
+  const yiAbs = (v) => (!isNum(v) ? "–" : Math.abs(v) >= 10000 ? f2.format(v / 10000) + " 兆" : f0.format(v) + " 億");
+
+  function renderEtf() {
+    const E = S.etf;
+    if (!E?.hist) { $("#etfKpis").innerHTML = kpi("台股 ETF", "尚無資料", ""); return; }
+    const snap = E.snap_date ? slash(E.snap_date) : "";
+    $("#etfSub").textContent = `台灣50、正2、反1 與規模前 10 大台股 ETF・規模與申贖為 ${snap} 快照・走勢跟隨上方期間選擇`;
+
+    // KPIs
+    const dayChg = (code) => { const h = E.hist[code] || []; return h.length > 1 ? h.at(-1)[1] / h.at(-2)[1] - 1 : null; };
+    const card = (code, label) => {
+      const r = etfInfo(code), h = E.hist[code] || [], last = h.at(-1);
+      const c = dayChg(code);
+      return kpi(label, last ? f2.format(last[1]) : "–",
+        `<span class="${cls(c)}">${pct(c)}</span>${r ? `・規模 ${yiAbs(r.size)}・${isNum(r.prem) ? (r.prem >= 0 ? "溢價 " : "折價 ") + f2.format(Math.abs(r.prem)) + "%" : ""}` : ""}`);
+    };
+    const top = (E.rank || []).slice(0, 10);
+    const topSize = top.reduce((a, r) => a + r.size, 0), topFlow = top.reduce((a, r) => a + (r.flow || 0), 0);
+    const f50 = etfInfo("0050");
+    $("#etfKpis").innerHTML = [
+      card("0050", "0050 元大台灣50"), card("00631L", "00631L 台灣50正2"), card("00632R", "00632R 台灣50反1"),
+      kpi("前 10 大台股 ETF 規模", yiAbs(topSize), `0050 占 ${f50 ? f0.format((f50.size / topSize) * 100) : "–"}%`),
+      kpi("前 10 大當日申贖淨額", yi(topFlow), "正值 = 淨申購", cls(topFlow)),
+    ].join("");
+
+    // rebased lines
+    const series = ETF_LINES.map((s) => ({ ...s, ...etfRange(s.c) }));
+    const dates = [...new Set(series.flatMap((s) => s.rows.map((r) => r[0])))].sort();
+    const o = baseOpt();
+    o.xAxis.data = dates;
+    o.legend = legend(); o.grid.top = 28;
+    o.tooltip.valueFormatter = (v) => (isNum(v) ? f1.format(v) : "–");
+    o.series = series.map((s) => {
+      const m = new Map(s.rows.map((r) => [r[0], r[1]]));
+      return line(s.n, dates.map((d) => (m.has(d) && s.base ? +((m.get(d) / s.base) * 100).toFixed(2) : null)), s.col, { connectNulls: true });
+    });
+    if (o.series[0]) o.series[0].markLine = { silent: true, symbol: "none", data: [{ yAxis: 100 }], lineStyle: { color: css("--muted"), type: "dashed" }, label: { show: false } };
+    chart("chartEtfLev").setOption(o, true);
+
+    // leverage efficiency
+    const b = etfRange("0050"), bClose = new Map((E.hist["0050"] || []).map((r) => [r[0], r[1]]));
+    // 0050 return between the same two dates as the ETF's consecutive rows (handles trading halts)
+    const bRet = (d0, d1) => (bClose.has(d0) && bClose.has(d1) ? bClose.get(d1) / bClose.get(d0) - 1 : null);
+    const levCodes = (E.lev || []).map((r) => r.code).filter((c) => LEV[c] && E.hist[c]);
+    const levRow = (code) => {
+      const m = LEV[code], { rows, base, baseDate } = etfRange(code);
+      let p = base, pd = baseDate, theo = 1;
+      const xs = [], ys = [], dev = [];
+      rows.forEach((r) => {
+        const y = p && pd !== r[0] ? r[1] / p - 1 : null, x = bRet(pd, r[0]);
+        p = r[1]; pd = r[0];
+        if (isNum(x) && isNum(y)) { xs.push(x); ys.push(y); dev.push(y - m * x); theo *= 1 + m * x; }
+      });
+      const n = xs.length, mx = xs.reduce((a, v) => a + v, 0) / n, my = ys.reduce((a, v) => a + v, 0) / n;
+      const cov = xs.reduce((a, v, i) => a + (v - mx) * (ys[i] - my), 0), vx = xs.reduce((a, v) => a + (v - mx) ** 2, 0);
+      const md = dev.reduce((a, v) => a + v, 0) / n, te = Math.sqrt(dev.reduce((a, v) => a + (v - md) ** 2, 0) / Math.max(n - 1, 1)) * Math.sqrt(250);
+      const act = etfRet(code), simple = isNum(etfRet("0050")) ? m * etfRet("0050") : null;
+      const name = SHORT[code] || etfInfo(code)?.name || "";
+      return `<tr><td>${code} ${name}</td><td class="${cls(act)}">${pct(act)}</td><td class="${cls(theo - 1)}">${n ? pct(theo - 1) : "–"}</td><td class="${cls(simple)}">${pct(simple)}</td><td class="${cls(theo - 1 - simple)}">${n && isNum(simple) ? pct(theo - 1 - simple) : "–"}</td><td>${n > 5 ? tf(cov / vx) : "–"}</td><td>${n > 5 ? f1.format(te * 100) + "%" : "–"}</td></tr>`;
+    };
+    $("#etfLevTable").innerHTML = `<thead><tr><th>ETF</th><th>實際</th><th>理論</th><th>簡單倍數</th><th>耗損</th><th>β</th><th>追蹤誤差</th></tr></thead><tbody>` +
+      `<tr><td>0050 台灣50</td><td class="${cls(etfRet("0050"))}">${pct(etfRet("0050"))}</td><td colspan="5" style="text-align:left;color:var(--muted)">基準（區間 ${b.rows.length} 個交易日）</td></tr>` +
+      levCodes.map(levRow).join("") + "</tbody>";
+
+    // rank table
+    const turnover = (code) => etfRange(code).rows.reduce((a, r) => a + (r[2] || 0), 0);
+    const tr = (r, i) => {
+      const h = E.hist[r.code] || [], last = h.at(-1), c = dayChg(r.code), ret = etfRet(r.code), tv = turnover(r.code);
+      return `<tr><td>${i}</td><td style="text-align:left"><b>${r.code}</b> ${r.name}</td><td>${f0.format(r.size)}</td><td>${last ? f2.format(last[1]) : "–"}</td><td class="${cls(c)}">${pct(c)}</td><td class="${cls(ret)}">${pct(ret, 1)}</td><td>${tv ? f0.format(tv) : "–"}</td><td class="${cls(r.prem)}">${isNum(r.prem) ? signed(r.prem, f2) + "%" : "–"}</td><td class="${cls(r.flow)}">${signed(r.flow, f2)}</td><td>${f0.format(r.units / 1000)}</td></tr>`;
+    };
+    const lev = ETF_LINES.slice(1).map((s) => etfInfo(s.c)).filter(Boolean);
+    $("#etfRank").innerHTML = `<thead><tr><th>#</th><th style="text-align:left">ETF</th><th>規模(億)</th><th>收盤</th><th>單日</th><th>區間報酬</th><th>區間成交值(億)</th><th>溢折價</th><th>當日申贖(億)</th><th>受益權單位(張)</th></tr></thead><tbody>` +
+      top.map((r, i) => tr(r, i + 1)).join("") +
+      (lev.length ? `<tr class="sum"><td colspan="10" style="text-align:left;color:var(--muted);font-weight:500">槓桿／反向（不列入排名）</td></tr>` + lev.map((r) => tr(r, "")).join("") : "") + "</tbody>";
+    $("#etfRankNote").textContent = `以受益權單位數 × 淨值估算規模（${snap}），排除槓桿與反向型；區間報酬以市價計、不含息；區間：${slash(etfFrom())} 起`;
+
+    // size bars
+    const sz = [...top, ...lev].sort((x, y) => y.size - x.size);
+    const o2 = baseOpt();
+    o2.grid.right = 40;
+    o2.yAxis = { type: "category", inverse: true, data: sz.map((r) => `${r.code} ${r.name}`), axisLabel: axisLabel(), axisLine: { lineStyle: { color: css("--line") } }, axisTick: { show: false } };
+    o2.xAxis = { type: "value", splitLine: { lineStyle: { color: css("--line") } }, axisLabel: axisLabel(axisFmt) };
+    o2.tooltip = { ...o2.tooltip, trigger: "item", formatter: (p) => `${p.name}<br>${f0.format(p.value)} 億` };
+    o2.series = [{ type: "bar", barMaxWidth: 16, data: sz.map((r) => ({ value: r.size, itemStyle: { color: css(LEV[r.code] ? (LEV[r.code] > 0 ? "--s-t" : "--s-dl") : r.code === "0050" ? "--s-idx" : "--s-f") } })),
+      label: { show: true, position: "right", color: css("--muted"), fontSize: 11, formatter: (p) => f0.format(p.value) } }];
+    chart("chartEtfSize").setOption(o2, true);
+
+    // creations / redemptions (forward-accumulated history)
+    const fl = E.flows || {}, fd = Object.keys(fl).sort();
+    const topCodes = new Set(top.map((r) => r.code));
+    const groups = [
+      { n: "0050", col: "--s-idx", f: (c) => c === "0050" },
+      { n: "其他前十大", col: "--s-f", f: (c) => c !== "0050" && topCodes.has(c) },
+      { n: "正2", col: "--s-t", f: (c) => c === "00631L" },
+      { n: "反1", col: "--s-dl", f: (c) => c === "00632R" },
+    ];
+    const o3 = baseOpt();
+    o3.xAxis.data = fd;
+    o3.yAxis.scale = false;
+    o3.legend = legend(); o3.grid.top = 28;
+    o3.tooltip.valueFormatter = (v) => (v == null ? "–" : signed(v, f2) + " 億");
+    o3.series = groups.map((g) => ({ name: g.n, type: "bar", stack: "flow", barMaxWidth: 18, itemStyle: { color: css(g.col) },
+      data: fd.map((d) => +Object.entries(fl[d]).filter(([c]) => g.f(c)).reduce((a, [, v]) => a + (v[1] * v[2]) / 1e8, 0).toFixed(2)) }));
+    chart("chartEtfFlow").setOption(o3, true);
+    $("#etfFlowNote").textContent = `受益權單位增減 × 淨值估算，億元；正值為淨申購。證交所只提供當日快照，自 ${fd[0] ? slash(fd[0]) : "上線日"} 起逐日累積（目前 ${fd.length} 天）`;
+  }
+
   // ----- fx & macro -----
   function renderFx() {
     const rows = rangeRows();
@@ -475,7 +614,7 @@
 
   // ---------- wiring ----------
   function safe(fn) { try { fn(); } catch (e) { console.error(fn.name, e); } }
-  function renderRange() { [renderThermo, renderFlow, renderInterval, renderChips, renderMargin, renderFut, renderFx, renderTable].forEach(safe); }
+  function renderRange() { [renderThermo, renderFlow, renderInterval, renderChips, renderMargin, renderFut, renderEtf, renderFx, renderTable].forEach(safe); }
   function renderAll() { [renderMeta, renderKpis, renderSeriesToggle, renderRange, renderMacro, renderLab].forEach(safe); }
 
   function bind() {

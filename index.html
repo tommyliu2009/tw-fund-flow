@@ -19,6 +19,7 @@
       <a href="#overview">總覽</a>
       <a href="#chips">法人籌碼</a>
       <a href="#leverage">槓桿與期貨</a>
+      <a href="#etf">台股ETF</a>
       <a href="#macro">匯率與總經</a>
       <a href="#lab">研究室</a>
       <a href="#table">明細</a>
@@ -118,6 +119,34 @@
       <p class="note">指數下跌且融資餘額單日減少 1.5% 以上的交易日，常伴隨追繳或斷頭賣壓</p>
       <div id="delev" class="chips-list"></div>
     </article>
+  </section>
+
+  <!-- ============ 台股 ETF ============ -->
+  <section id="etf">
+    <div class="sec-head"><div><h1>台股 ETF</h1><p class="sub" id="etfSub">台灣50、正2、反1 與規模前 10 大台股 ETF・區間跟隨上方期間選擇</p></div></div>
+    <div class="kpis" id="etfKpis"></div>
+    <div class="grid-2">
+      <article class="card">
+        <h2>台灣50・正2・反1 走勢</h2>
+        <p class="note">以期間起點前一日收盤為 100 的市價指數（不含息）</p>
+        <div class="chart" id="chartEtfLev"></div>
+      </article>
+      <article class="card">
+        <h2>槓桿與反向 ETF 追蹤效率</h2>
+        <p class="note">與 0050 每日報酬比較。「理論」= 0050 每日報酬乘以倍數後連乘；與「簡單倍數」的差距就是每日重新平衡造成的波動耗損（或盤整耗損）。</p>
+        <div class="table-wrap"><table class="mini" id="etfLevTable"></table></div>
+        <p class="foot">β 為日報酬對 0050 日報酬的迴歸斜率，理想值正2 = 2、反1 = −1；追蹤誤差為日報酬偏離（實際 − 倍數 × 0050）的年化標準差。以市價計算，0050 除息日會使比較略有偏差。</p>
+      </article>
+    </div>
+    <article class="card">
+      <h2>規模前 10 大台股 ETF</h2>
+      <p class="note" id="etfRankNote">以受益權單位數 × 淨值估算規模，排除槓桿與反向型；區間報酬以市價計、不含息</p>
+      <div class="table-wrap"><table class="mini" id="etfRank"></table></div>
+    </article>
+    <div class="grid-2">
+      <article class="card"><h2>規模比較</h2><p class="note">億元</p><div class="chart" id="chartEtfSize"></div></article>
+      <article class="card"><h2>每日申購贖回淨額</h2><p class="note" id="etfFlowNote">受益權單位增減 × 淨值估算，億元；正值為淨申購（資金流入）</p><div class="chart" id="chartEtfFlow"></div></article>
+    </div>
   </section>
 
   <!-- ============ 匯率與總經 ============ -->
@@ -230,6 +259,7 @@
           <li>加權指數、成交值：<a href="https://www.twse.com.tw/zh/trading/historical/fmtqik.html" rel="noopener" target="_blank">證交所 市場成交資訊</a></li>
           <li>三大法人：<a href="https://www.twse.com.tw/zh/trading/foreign/bfi82u.html" rel="noopener" target="_blank">證交所 三大法人買賣金額</a>（外陸資不含外資自營商）</li>
           <li>融資融券：<a href="https://www.twse.com.tw/zh/trading/margin/mi-margn.html" rel="noopener" target="_blank">證交所 信用交易統計</a>（以次一交易日的「前日餘額」回補）</li>
+          <li>台股 ETF 規模、淨值、溢折價、受益權單位增減：<a href="https://mis.twse.com.tw/stock/etf_nav?lang=zhHant" rel="noopener" target="_blank">證交所 基本市況報導 ETF 淨值揭露</a>（只有當日快照，申贖淨額自上線日起逐日累積）；ETF 日收盤價與成交值：<a href="https://www.twse.com.tw/zh/trading/historical/stock-day.html" rel="noopener" target="_blank">證交所 個股日成交資訊</a></li>
           <li>台指期未平倉：<a href="https://www.taifex.com.tw/cht/3/futContractsDate" rel="noopener" target="_blank">期交所 三大法人－區分各期貨契約</a></li>
           <li>匯率：<a href="https://www.cbc.gov.tw/tw/lp-645-1-1-60.html" rel="noopener" target="_blank">中央銀行 新台幣對美元收盤匯率</a></li>
           <li>貨幣供給、存放款、消費者貸款、月股價指數、外匯存底、CPI：<a href="https://cpx.cbc.gov.tw/" rel="noopener" target="_blank">中央銀行 統計資料庫</a>（更新通常晚於新聞稿數日）</li>

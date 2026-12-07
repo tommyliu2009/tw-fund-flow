@@ -11,6 +11,7 @@
 - **槓桿與期貨**：融資餘額、券資比、去槓桿日、台指期三大法人淨未平倉
 - **匯率與總經**：匯率對照外資累計、20 日滾動相關、M1B/M2、存放款、房貸、外匯存底、CPI，以及「M1B/M2 黃金交叉」回測
 - **研究室**：分位數分析、領先落後相關、事件研究、門檻檢驗、多因子迴歸（Newey-West），會自動產生摘要
+- **台股 ETF**：台灣50（0050）、正2（00631L）、反1（00632R）走勢與槓桿追蹤效率（β、波動耗損、追蹤誤差），規模前 10 大台股 ETF 的規模、溢折價、區間報酬與每日申購贖回淨額（`data/etf.json`；申贖資料只有當日快照，自 2026-12-07 起逐日累積）
 - **每日明細**：可以分頁瀏覽，也可以下載 CSV
 
 分析程式放在 `assets/analytics.js`，是純函式，不碰網頁元素，可以直接用 Node 載入測試。
@@ -19,7 +20,7 @@
 
 ```
 scripts/fetch.py      Python 抓資料（只用 requests），結果寫入 data/*.json
-data/                 daily.json、macro.json、meta.json
+data/                 daily.json、macro.json、etf.json、meta.json
 index.html, assets/   純前端頁面，圖表用 ECharts（cdnjs）
 .github/workflows/    GitHub Actions：每天定時抓資料、commit，再部署到 GitHub Pages
 ```
