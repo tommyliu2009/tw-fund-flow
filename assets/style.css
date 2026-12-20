@@ -54,7 +54,7 @@ nav a:hover { background: var(--accent-soft); color: var(--ink); }
 
 section { padding-top: 28px; }
 .sec-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-h1 { font-size: 22px; margin: 0; letter-spacing: .01em; }
+h1, h2.sec-title { font-size: 22px; margin: 0; letter-spacing: .01em; }
 h2 { font-size: 16px; margin: 0; }
 .sub, .note { color: var(--muted); font-size: 13px; margin: 2px 0 0; }
 .note { margin-bottom: 8px; }

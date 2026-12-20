@@ -6,16 +6,16 @@
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-7374EDFKBH"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-7374EDFKBH');</script>
-<title>台股資金脈動</title>
+<title>台股資金脈動｜法人籌碼、融資期貨、ETF 與匯率總經分析</title>
 <meta name="description" content="以證交所、期交所與中央銀行公開資料，整理台股法人籌碼、信用交易、期貨部位、匯率與貨幣供給，並以分位數、領先落後、事件研究、多因子迴歸等方法檢驗資金訊號。">
 <link rel="canonical" href="https://stock.moneyflow.tw/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="台股資金脈動">
-<meta property="og:title" content="台股資金脈動">
+<meta property="og:title" content="台股資金脈動｜法人籌碼、融資期貨、ETF 與匯率總經分析">
 <meta property="og:description" content="以證交所、期交所與中央銀行公開資料，整理台股法人籌碼、信用交易、期貨部位、匯率與貨幣供給，並以分位數、領先落後、事件研究、多因子迴歸等方法檢驗資金訊號。">
 <meta property="og:url" content="https://stock.moneyflow.tw/">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="台股資金脈動">
+<meta name="twitter:title" content="台股資金脈動｜法人籌碼、融資期貨、ETF 與匯率總經分析">
 <meta name="twitter:description" content="以證交所、期交所與中央銀行公開資料，整理台股法人籌碼、信用交易、期貨部位、匯率與貨幣供給，並以分位數、領先落後、事件研究、多因子迴歸等方法檢驗資金訊號。">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "台股資金脈動", "url": "https://stock.moneyflow.tw/", "description": "以證交所、期交所與中央銀行公開資料，整理台股法人籌碼、信用交易、期貨部位、匯率與貨幣供給，並以分位數、領先落後、事件研究、多因子迴歸等方法檢驗資金訊號。", "inLanguage": "zh-Hant-TW", "publisher": {"@type": "Organization", "name": "仁禾管理顧問"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f766e'/%3E%3Cpath d='M6 22l6-7 5 4 9-10' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
@@ -47,7 +47,7 @@
   <section id="overview">
     <div class="sec-head">
       <div>
-        <h1>市場總覽</h1>
+        <h1>台股資金脈動・市場總覽</h1>
         <p class="sub">上市集中市場・每日收盤後更新・金額單位新台幣億元</p>
       </div>
       <div class="controls">
@@ -96,7 +96,7 @@
 
   <!-- ============ 法人籌碼 ============ -->
   <section id="chips">
-    <div class="sec-head"><div><h1>法人籌碼</h1><p class="sub">連續性、強度、異常與土洋對作</p></div></div>
+    <div class="sec-head"><div><h2 class="sec-title">法人籌碼</h2><p class="sub">連續性、強度、異常與土洋對作</p></div></div>
     <div class="grid-2">
       <article class="card">
         <h2>連續買賣超</h2>
@@ -122,7 +122,7 @@
 
   <!-- ============ 槓桿與期貨 ============ -->
   <section id="leverage">
-    <div class="sec-head"><div><h1>槓桿與期貨部位</h1><p class="sub">融資反映散戶槓桿；券資比反映空方力道；期貨淨部位反映法人避險或方向</p></div></div>
+    <div class="sec-head"><div><h2 class="sec-title">槓桿與期貨部位</h2><p class="sub">融資反映散戶槓桿；券資比反映空方力道；期貨淨部位反映法人避險或方向</p></div></div>
     <div class="grid-2">
       <article class="card"><h2>融資餘額與券資比</h2><p class="note">融資：億元（左軸）・券資比：融券 ÷ 融資張數（右軸）</p><div class="chart" id="chartMargin"></div></article>
       <article class="card"><h2>台指期三大法人淨未平倉</h2><p class="note">口數，正值為淨多單</p><div class="chart" id="chartFut"></div></article>
@@ -136,7 +136,7 @@
 
   <!-- ============ 台股 ETF ============ -->
   <section id="etf">
-    <div class="sec-head"><div><h1>台股 ETF</h1><p class="sub" id="etfSub">台灣50、正2、反1 與規模前 10 大台股 ETF・區間跟隨上方期間選擇</p></div></div>
+    <div class="sec-head"><div><h2 class="sec-title">台股 ETF</h2><p class="sub" id="etfSub">台灣50、正2、反1 與規模前 10 大台股 ETF・區間跟隨上方期間選擇</p></div></div>
     <div class="kpis" id="etfKpis"></div>
     <div class="grid-2">
       <article class="card">
@@ -164,7 +164,7 @@
 
   <!-- ============ 匯率與總經 ============ -->
   <section id="macro">
-    <div class="sec-head"><div><h1>匯率與總經</h1><p class="sub" id="macroSub">中央銀行資料</p></div></div>
+    <div class="sec-head"><div><h2 class="sec-title">匯率與總經</h2><p class="sub" id="macroSub">中央銀行資料</p></div></div>
     <div class="grid-2">
       <article class="card"><h2>匯率與外資累計買賣超</h2><p class="note">美元兌新台幣（左軸，數字上升 = 台幣貶值）・外資累計淨買超（右軸，億元）</p><div class="chart" id="chartFx"></div></article>
       <article class="card"><h2>20 日滾動相關係數</h2><p class="note">外資單日淨額與「指數報酬」及「匯率變化」的相關</p><div class="chart" id="chartRollCorr"></div></article>
@@ -180,7 +180,7 @@
   <!-- ============ 研究室 ============ -->
   <section id="lab">
     <div class="sec-head">
-      <div><h1>研究室</h1><p class="sub">用五種方法檢驗「法人資金能否預測台股」，使用全部歷史資料</p></div>
+      <div><h2 class="sec-title">研究室</h2><p class="sub">用五種方法檢驗「法人資金能否預測台股」，使用全部歷史資料</p></div>
       <div class="controls">
         <label>法人 <select id="labWho"><option value="f">外陸資</option><option value="t">投信</option><option value="dl">自營商</option><option value="inst">三大法人合計</option><option value="other">非三大法人</option></select></label>
         <label>持有 <select id="labH"><option value="5" selected>5 日</option><option value="10">10 日</option><option value="20">20 日</option></select></label>
@@ -226,7 +226,7 @@
 
   <!-- ============ 明細 ============ -->
   <section id="table">
-    <div class="sec-head"><div><h1>每日明細</h1><p class="sub" id="tableSub"></p></div>
+    <div class="sec-head"><div><h2 class="sec-title">每日明細</h2><p class="sub" id="tableSub"></p></div>
       <div class="pager"><button class="btn" id="prev">上一頁</button><span id="page"></span><button class="btn" id="next">下一頁</button></div>
     </div>
     <article class="card flush">
@@ -236,7 +236,7 @@
 
   <!-- ============ 方法 ============ -->
   <section id="methods" class="about">
-    <div class="sec-head"><div><h1>分析方法與資料來源</h1></div></div>
+    <div class="sec-head"><div><h2 class="sec-title">分析方法與資料來源</h2></div></div>
     <div class="method-grid">
       <details open><summary>描述性方法（看現在）</summary>
         <dl>
